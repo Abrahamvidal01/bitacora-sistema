@@ -63,27 +63,56 @@
     </section>
     <section id="asignaciones-supervisor" class="card mb-4 p-3" th:attr="data-api=@{/supervisor/api/bitacora-asignaciones}"></section>
     <section id="bitacora-operativa-supervisor" class="card mb-4 p-3" th:attr="data-api=@{/supervisor/api/bitacora-operativa}"></section>
-    <!-- Pantalla de departamentos v1: consulta y alta; no edita ni activa -->
-    <noscript><p class="alert alert-info">La consulta y el alta de departamentos requieren JavaScript.</p></noscript>
+    <!-- Pantalla de departamentos v2: consulta, alta y cambios auditados -->
+    <noscript><p class="alert alert-info">La gestión de departamentos requiere JavaScript.</p></noscript>
     <p id="departamentos-disponibilidad" role="status" aria-live="polite"></p>
     <section id="departamentos-gestion" class="card border-0 shadow-sm mb-4" hidden style="display:none"
              aria-labelledby="departamentos-titulo" th:attr="data-api=@{/supervisor/api/departamentos}">
         <div class="card-body p-4">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h2 id="departamentos-titulo" class="h5 fw-bold mb-0">Departamentos: consulta y alta</h2>
+                <h2 id="departamentos-titulo" class="h5 fw-bold mb-0">Gestión de departamentos</h2>
                 <button id="departamentos-recargar" type="button" class="btn btn-outline-secondary btn-sm" disabled>Actualizar listado</button>
             </div>
-            <p class="text-muted small">Consulta departamentos activos e inactivos. Los cupos actuales se muestran sin cambios. Esta pantalla no permite editar, activar ni desactivar departamentos.</p>
+            <p class="text-muted small">Consulta, registra y administra departamentos. La desactivación conserva la información y el historial. Los cupos mensuales se muestran únicamente para consulta.</p>
             <p id="departamentos-listado-mensaje" role="status" aria-live="polite" aria-atomic="true"></p>
+            <p id="departamentos-operacion-mensaje" role="status" aria-live="polite" aria-atomic="true"></p>
             <div class="table-responsive mb-4">
                 <table class="table table-hover align-middle mb-0">
-                    <caption class="visually-hidden">Departamentos registrados, estado y cupo mensual de solo lectura</caption>
-                    <thead class="table-light"><tr><th scope="col">Nombre</th><th scope="col">Clave</th><th scope="col">Estado</th><th scope="col">Cupo mensual</th></tr></thead>
+                    <caption class="visually-hidden">Departamentos registrados, estado, cupo mensual de solo lectura y acciones disponibles</caption>
+                    <thead class="table-light"><tr><th scope="col">Nombre</th><th scope="col">Clave</th><th scope="col">Estado</th><th scope="col">Cupo mensual</th><th scope="col">Acciones</th></tr></thead>
                     <tbody id="departamentos-filas"></tbody>
                 </table>
             </div>
+            <div id="departamentos-cambio-panel" class="border rounded p-3 mb-4" hidden aria-labelledby="departamentos-cambio-titulo">
+                <h3 id="departamentos-cambio-titulo" class="h6 fw-bold" tabindex="-1">Modificar departamento</h3>
+                <p class="mb-2">Departamento seleccionado: <strong id="departamentos-seleccion-nombre"></strong></p>
+                <p id="departamentos-cambio-ayuda" class="small text-muted"></p>
+                <p id="departamentos-cambio-mensaje" role="status" aria-live="polite" aria-atomic="true"></p>
+                <form id="departamentos-cambio-formulario" method="post" th:action="@{/supervisor/api/departamentos}" autocomplete="off">
+                    <fieldset id="departamentos-cambio-campos" disabled>
+                        <legend class="visually-hidden">Cambio del departamento seleccionado</legend>
+                        <div id="departamentos-edicion-textos" class="row g-3 mb-3" hidden>
+                            <div class="col-12 col-md-8">
+                                <label for="departamentos-editar-nombre" class="form-label">Nombre del departamento</label>
+                                <input id="departamentos-editar-nombre" type="text" class="form-control" aria-describedby="departamentos-edicion-limites">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="departamentos-editar-clave" class="form-label">Clave (opcional)</label>
+                                <input id="departamentos-editar-clave" type="text" class="form-control" aria-describedby="departamentos-edicion-limites">
+                            </div>
+                            <p id="departamentos-edicion-limites" class="form-text mb-0">Nombre de hasta 100 caracteres y clave de hasta 20. El estado y el cupo mensual no se modifican al editar.</p>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input id="departamentos-cambio-confirmar" type="checkbox" class="form-check-input" required>
+                            <label id="departamentos-cambio-confirmar-etiqueta" for="departamentos-cambio-confirmar" class="form-check-label">Revisé y autorizo el cambio seleccionado.</label>
+                        </div>
+                        <button id="departamentos-cambio-enviar" type="submit" class="btn btn-primary" disabled>Confirmar cambio</button>
+                    </fieldset>
+                </form>
+                <button id="departamentos-cambio-cancelar" type="button" class="btn btn-outline-secondary mt-2" disabled>Cancelar selección</button>
+            </div>
             <h3 class="h6 fw-bold">Registrar departamento</h3>
-            <p class="small">El nuevo departamento quedará activo, con cupo mensual de 1. El alta no crea una cuenta ni un nombramiento.</p>
+            <p class="small">El nuevo departamento quedará activo, con cupo mensual de 1. El registro no crea una cuenta ni un nombramiento.</p>
             <p id="departamentos-alta-mensaje" role="status" aria-live="polite" aria-atomic="true"></p>
             <form id="departamentos-formulario" method="post" th:action="@{/supervisor/api/departamentos}" autocomplete="off">
                 <fieldset id="departamentos-campos" disabled>
@@ -91,12 +120,13 @@
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-md-8">
                             <label for="departamentos-nombre" class="form-label">Nombre del departamento</label>
-                            <input id="departamentos-nombre" name="nombre" type="text" class="form-control" maxlength="100" required>
+                            <input id="departamentos-nombre" name="nombre" type="text" class="form-control" required aria-describedby="departamentos-alta-limites">
                         </div>
                         <div class="col-12 col-md-4">
                             <label for="departamentos-clave" class="form-label">Clave (opcional)</label>
-                            <input id="departamentos-clave" name="clave" type="text" class="form-control" maxlength="20">
+                            <input id="departamentos-clave" name="clave" type="text" class="form-control" aria-describedby="departamentos-alta-limites">
                         </div>
+                        <p id="departamentos-alta-limites" class="form-text mb-0">Nombre de hasta 100 caracteres y clave de hasta 20.</p>
                     </div>
                     <div class="form-check mb-3">
                         <input id="departamentos-confirmar" type="checkbox" class="form-check-input" required>
@@ -105,7 +135,7 @@
                     <button id="departamentos-enviar" type="submit" class="btn btn-primary" disabled>Registrar departamento</button>
                 </fieldset>
             </form>
-            <p class="form-text mb-0 mt-3">Para usar un departamento nuevo al registrar una cuenta, abre ese formulario y pulsa «Volver a consultar departamentos». La asignación de titular se realiza por separado.</p>
+            <p class="form-text mb-0 mt-3">Para seleccionar un departamento activo al registrar una cuenta, abre ese formulario y pulsa «Volver a consultar departamentos». La asignación de titular se realiza por separado.</p>
         </div>
     </section>
     <!-- Control de usuarios: nombramientos conectados al modelo del controlador -->
@@ -342,7 +372,7 @@
 </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script th:src="@{/js/supervisor-departamentos-v1.js(v='deptos1')}" defer></script>
+<script th:src="@{/js/supervisor-departamentos-v2.js(v='deptos2')}" defer></script>
 <script th:src="@{/js/supervisor-cuentas-alta-v1.js(v='cuentas1')}" defer></script>
     <script th:src="@{/js/supervisor-indicadores-v1.js(v='kpi1')}" defer></script>
     <script th:src="@{/js/supervisor-urgencias-v1.js(v='ui21')}" defer></script>
