@@ -41,7 +41,7 @@
 
     <!-- REVISION URGENCIAS v2: datos reales; solo modalidades urgentes -->
     <div class="container py-4">
-    <section id="indicadores-supervisor" class="mb-4" aria-labelledby="indicadores-supervisor-titulo" th:attr="data-api=@{/supervisor/api/indicadores}">
+    <section id="indicadores-supervisor" class="mb-4" aria-labelledby="indicadores-supervisor-titulo" th:attr="data-api=@{/supervisor/api/indicadores},data-reportes=@{/supervisor/api/reportes/aprobadas}">
       <h2 id="indicadores-supervisor-titulo" class="h4 fw-bold">Indicadores del supervisor</h2>
       <noscript><p class="alert alert-warning">Activa JavaScript para consultar los indicadores reales.</p></noscript>
     </section>
@@ -374,7 +374,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script th:src="@{/js/supervisor-departamentos-v2.js(v='deptos2')}" defer></script>
 <script th:src="@{/js/supervisor-cuentas-alta-v1.js(v='cuentas1')}" defer></script>
-    <script th:src="@{/js/supervisor-indicadores-v1.js(v='kpi1')}" defer></script>
+    <script th:src="@{/js/supervisor-indicadores-v2.js(v='kpi2-reportes1')}" defer></script>
     <script th:src="@{/js/supervisor-urgencias-v1.js(v='ui21')}" defer></script>
     <script th:src="@{/js/supervisor-bitacora-operativa-v1.js(v='bo1')}" defer></script>
     <script th:src="@{/js/supervisor-asignaciones-v1.js(v='bo3b')}" defer></script>
