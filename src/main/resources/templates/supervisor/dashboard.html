@@ -242,7 +242,7 @@
                         Un cargo finalizado no significa que la cuenta del usuario esté desactivada.
                     </p>
                     <p class="text-muted small mb-3">
-                        Consulta de solo lectura. La búsqueda, los filtros y las exportaciones se conectarán después.
+                        Consulta de solo lectura. La búsqueda y los filtros se conectarán después. PDF y Excel exportan todo el historial mediante una consulta nueva e independiente; los datos pueden haber cambiado desde que se abrió el panel.
                     </p>
 
                     <div class="table-responsive">
@@ -308,9 +308,15 @@
                         Total de nombramientos:
                         <strong th:text="${#lists.size(historialNombramientos)}">0</strong>
                     </span>
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">
-                        Cerrar historial
-                    </button>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn btn-outline-danger btn-sm"
+                           th:href="@{/supervisor/api/reportes/nombramientos(formato='pdf')}">PDF</a>
+                        <a class="btn btn-outline-success btn-sm"
+                           th:href="@{/supervisor/api/reportes/nombramientos(formato='xlsx')}">Excel</a>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">
+                            Cerrar historial
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
