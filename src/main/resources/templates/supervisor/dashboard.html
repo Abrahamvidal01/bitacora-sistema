@@ -62,7 +62,7 @@
       <p class="urg-help">Observar documentos no cancela la reserva ni reintegra cupo. No se envían notificaciones ni se implementa aquí el reenvío del archivo.</p>
     </section>
     <section id="asignaciones-supervisor" class="card mb-4 p-3" th:attr="data-api=@{/supervisor/api/bitacora-asignaciones}"></section>
-    <section id="bitacora-operativa-supervisor" class="card mb-4 p-3" th:attr="data-api=@{/supervisor/api/bitacora-operativa}"></section>
+    <section id="bitacora-operativa-supervisor" class="card mb-4 p-3" th:attr="data-api=@{/supervisor/api/bitacora-operativa},data-write-api=@{/supervisor/api/bitacora-entrega-recepcion}"></section>
     <!-- Pantalla de departamentos v2: consulta, alta y cambios auditados -->
     <noscript><p class="alert alert-info">La gestión de departamentos requiere JavaScript.</p></noscript>
     <p id="departamentos-disponibilidad" role="status" aria-live="polite"></p>
@@ -382,7 +382,7 @@
 <script th:src="@{/js/supervisor-cuentas-alta-v1.js(v='cuentas1')}" defer></script>
     <script th:src="@{/js/supervisor-indicadores-v2.js(v='kpi2-reportes1')}" defer></script>
     <script th:src="@{/js/supervisor-urgencias-v1.js(v='ui21')}" defer></script>
-    <script th:src="@{/js/supervisor-bitacora-operativa-v1.js(v='bo1')}" defer></script>
+    <script th:src="@{/js/supervisor-bitacora-operativa-v2.js(v='bo2')}" defer></script>
     <script th:src="@{/js/supervisor-asignaciones-v1.js(v='bo3b')}" defer></script>
     </body>
     </html>
