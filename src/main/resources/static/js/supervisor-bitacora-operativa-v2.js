@@ -7,6 +7,7 @@
   const ZONE = 'America/Mexico_City';
   const MONTH = /^[1-9][0-9]{3}-(?:0[1-9]|1[0-2])$/;
   const LOCAL_TIME = /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2})?$/;
+  const LOCAL_MINUTE = /^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$/;
   const BLANK = /^[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]*$/u;
   const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/u;
   const DELIVERY = { key: 'ENTREGA', path: 'entrega', label: 'entrega', state: 'ENTREGADA' };
@@ -218,6 +219,27 @@
       if (action === RETURN) {
         detail.append(note('Observaciones de la entrega', row.observacionesEntrega, 'Sin observaciones registradas'));
       }
+      if (row.estadoBitacora === 'RECIBIDA') {
+        if (typeof row.observacionesEntregaCerrada === 'string' && row.observacionesEntregaCerrada.trim()) {
+          detail.append(note('Observaciones de la entrega', row.observacionesEntregaCerrada));
+        }
+        if (typeof row.observacionesRecepcion === 'string' && row.observacionesRecepcion.trim()) {
+          detail.append(note('Observaciones de la devolución', row.observacionesRecepcion));
+        }
+          const tieneNotasDeCierre = [row.observacionesEntregaCerrada, row.observacionesRecepcion]
+              .some(value => typeof value === 'string' && value.trim() !== '');
+
+          if (tieneNotasDeCierre && validId(id) && !duplicateIds.has(id) && readBase) {
+              const url = new URL(readBase.href);
+              url.pathname = `${url.pathname.replace(/\/+$/, '')}/${id}/evidencia.pdf`;
+              url.search = '';
+              url.hash = '';
+
+              const enlace = element('a', 'Descargar evidencia', 'btn btn-outline-primary btn-sm');
+              enlace.href = url.href;
+              detail.append(enlace);
+          }
+      }
       if (action && validId(id) && !duplicateIds.has(id) && writeBase && !writeBase.search) {
         const key = `${id}:${action.key}`;
         if (blocked.has(key)) {
@@ -251,8 +273,8 @@
     const time = field('input', 'horaReal', `Hora real de ${action.label} (hora de Ciudad de México)`, true);
     time.input.type = 'datetime-local';
     time.input.min = '1000-01-01T00:00';
-    time.input.max = '9999-12-31T23:59:59';
-    time.input.step = '1';
+    time.input.max = '9999-12-31T23:59';
+    time.input.step = '60';
     const conditions = field('textarea', 'condicionesEspacio', 'Condiciones del espacio (obligatorio)', true);
     const school = field('textarea', 'materialesEscuela', 'Inventario de la escuela (opcional)', false);
     const requisition = field('textarea', 'materialesRequisicion', 'Materiales de requisición (opcional)', false);
@@ -264,7 +286,7 @@
     form.append(time.label, conditions.label, school.label, requisition.label, help, submit, feedback);
 
     function validate() {
-      time.input.setCustomValidity(LOCAL_TIME.test(time.input.value) ? '' : 'Indica una fecha y hora local válidas.');
+      time.input.setCustomValidity(LOCAL_MINUTE.test(time.input.value) ? '' : 'Indica una fecha y hora local válidas.');
       for (const input of annotations) {
         const text = input.value;
         let error = '';
@@ -297,7 +319,7 @@
       }
       const url = new URL(writeBase.href);
       url.pathname = `${url.pathname.replace(/\/+$/, '')}/${id}/${action.path}`;
-      const body = new URLSearchParams({ horaReal: time.input.value });
+      const body = new URLSearchParams({ horaReal: withSeconds(time.input.value) });
       for (const input of annotations) {
         if (input.value !== '') body.set(input.name, input.value);
       }

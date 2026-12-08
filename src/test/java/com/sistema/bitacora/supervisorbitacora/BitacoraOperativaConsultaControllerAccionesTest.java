@@ -150,9 +150,29 @@ class BitacoraOperativaConsultaControllerAccionesTest {
                 "Departamento ficticio", "Evento ficticio", "2 mesas externas", null, null, null, null};
     }
 
+    //prueba de bitacora cerrada
+    @Test
+    void muestraAmbasNotasDelCierreSinOfrecerOtraAccion() {
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                controller, "entregaRecepcionHabilitada", "true");
+
+        Object[] cerrada = filaOperativa(
+                4L, "RECIBIDA", 10L, "2026-12-03 09:48", 0, null, null);
+        cerrada[11] = "2026-12-03 12:10";
+        cerrada[16] = "Entrega ficticia: sala limpia";
+        cerrada[17] = "Devolución ficticia: sin faltantes";
+        when(filas.getResultList()).thenReturn(java.util.Collections.singletonList(cerrada));
+
+        var reserva = controller.consultar(MES, actor).getBody().reservas().getFirst();
+
+        assertEquals("Entrega ficticia: sala limpia", reserva.observacionesEntregaCerrada());
+        assertEquals("Devolución ficticia: sin faltantes", reserva.observacionesRecepcion());
+        assertNull(reserva.accionDisponible());
+    }
+
     private static Object[] filaOperativa(long id, String estado, Long bitacora, String entradaCorta,
             int puedeEntregar, String entrada, String observaciones) {
-        Object[] fila = Arrays.copyOf(filaBase(id), 16);
+        Object[] fila = Arrays.copyOf(filaBase(id), 18);
         fila[9] = estado;
         fila[10] = entradaCorta;
         fila[12] = bitacora;

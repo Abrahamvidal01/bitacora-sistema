@@ -3,11 +3,13 @@ package com.sistema.bitacora.supervisorbitacora;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
+
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -23,7 +25,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Consulta de solo lectura: no registra entregas, devoluciones, avisos ni correos. */
+/**
+ * Consulta de solo lectura: no registra entregas, devoluciones, avisos ni correos.
+ */
 @Controller
 @ResponseBody
 @RequestMapping("/supervisor/api/bitacora-operativa")
@@ -70,6 +74,15 @@ public class BitacoraOperativaConsultaController {
             AND b.registrado_por_usuario_id > 0
             AND (SELECT COUNT(*) FROM bitacora_espacios bx WHERE bx.solicitud_id=s.id)=1
             """;
+
+    private static final String SQL_RECEPCION_CERRADA = """
+            b.id > 0
+            AND CAST(b.estatus_bitacora AS BINARY)=CAST('RECIBIDA' AS BINARY)
+            AND b.hora_entrada_real IS NOT NULL AND b.hora_salida_real IS NOT NULL
+            AND (SELECT COUNT(*) FROM bitacora_espacios bx WHERE bx.solicitud_id=s.id)=1
+            """;
+
+
     private static final String SQL_COLUMNAS_OPERATIVAS = """
             ,CASE WHEN (/* asignado */) AND b.id IS NULL
                    AND NOT EXISTS (SELECT 1 FROM bitacora_espacios bx WHERE bx.solicitud_id=s.id)
@@ -78,32 +91,44 @@ public class BitacoraOperativaConsultaController {
                   THEN DATE_FORMAT(b.hora_entrada_real,'%Y-%m-%dT%H:%i:%s.%f') END,
              CASE WHEN (/* asignado */) AND (/* abierta */)
                   THEN b.observaciones_entrega END
+                               ,CASE WHEN (/* asignado */) AND (/* cerrada */)
+                                     THEN b.observaciones_entrega END
+                               ,CASE WHEN (/* asignado */) AND (/* cerrada */)
+                                     THEN b.observaciones_recepcion END
             """.replace("/* asignado */", SQL_SUPERVISOR_ASIGNADO)
-               .replace("/* abierta */", SQL_ENTREGA_ABIERTA);
+            .replace("/* abierta */", SQL_ENTREGA_ABIERTA)
+            .replace("/* cerrada */", SQL_RECEPCION_CERRADA);
 
     private final EntityManager em;
     @Value("${bitacora.supervisor.entrega-recepcion-habilitada:false}")
     private String entregaRecepcionHabilitada;
 
-    public BitacoraOperativaConsultaController(EntityManager em) { this.em = em; }
+    public BitacoraOperativaConsultaController(EntityManager em) {
+        this.em = em;
+    }
+
     public record Reserva(long id, String folio, String fecha, String inicio, String fin,
-            String espacio, String departamento, String evento, String recursosExternos,
-            String estadoBitacora, String entradaReal, String salidaReal,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String accionDisponible,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String observacionesEntrega) {
+                          String espacio, String departamento, String evento, String recursosExternos,
+                          String estadoBitacora, String entradaReal, String salidaReal,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) String accionDisponible,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) String observacionesEntrega,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) String observacionesEntregaCerrada,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) String observacionesRecepcion) {
         public Reserva(long id, String folio, String fecha, String inicio, String fin,
-                String espacio, String departamento, String evento, String recursosExternos,
-                String estadoBitacora, String entradaReal, String salidaReal) {
+                       String espacio, String departamento, String evento, String recursosExternos,
+                       String estadoBitacora, String entradaReal, String salidaReal) {
             this(id, folio, fecha, inicio, fin, espacio, departamento, evento, recursosExternos,
-                    estadoBitacora, entradaReal, salidaReal, null, null);
+                    estadoBitacora, entradaReal, salidaReal, null, null, null, null);
         }
 
         private Reserva conAccion(String accion, String observaciones) {
             return new Reserva(id, folio, fecha, inicio, fin, espacio, departamento, evento,
-                    recursosExternos, estadoBitacora, entradaReal, salidaReal, accion, observaciones);
+                    recursosExternos, estadoBitacora, entradaReal, salidaReal, accion, observaciones, null, null);
         }
     }
-    public record Mes(String mes, List<Reserva> reservas) {}
+
+    public record Mes(String mes, List<Reserva> reservas) {
+    }
 
     static YearMonth validarMes(String mes) {
         if (mes == null || !mes.matches("[0-9]{4}-(0[1-9]|1[0-2])")) {
@@ -127,12 +152,12 @@ public class BitacoraOperativaConsultaController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acceso no autorizado");
         }
         Number acceso = (Number) em.createNativeQuery("""
-            SELECT COALESCE(MAX(u.id),0) FROM usuarios u
-            JOIN usuario_roles ur ON ur.usuario_id=u.id
-            JOIN roles r ON r.id=ur.rol_id
-            WHERE u.correo_institucional=:correo AND u.activo=1
-              AND r.nombre_rol='SUPERVISOR'
-            """).setParameter("correo", actor.getName()).getSingleResult();
+                SELECT COALESCE(MAX(u.id),0) FROM usuarios u
+                JOIN usuario_roles ur ON ur.usuario_id=u.id
+                JOIN roles r ON r.id=ur.rol_id
+                WHERE u.correo_institucional=:correo AND u.activo=1
+                  AND r.nombre_rol='SUPERVISOR'
+                """).setParameter("correo", actor.getName()).getSingleResult();
         if (acceso.longValue() == 0) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acceso no autorizado");
         }
@@ -141,12 +166,12 @@ public class BitacoraOperativaConsultaController {
                 && acceso.longValue() > 0 && !(actor instanceof AnonymousAuthenticationToken)
                 && !actor.getName().isBlank() && actor.getAuthorities() != null
                 && actor.getAuthorities().stream().anyMatch(a -> a != null
-                        && "ROLE_SUPERVISOR".equals(a.getAuthority()));
+                && "ROLE_SUPERVISOR".equals(a.getAuthority()));
         Query consulta = em.createNativeQuery(SQL_COLUMNAS
-                + (operativa ? SQL_COLUMNAS_OPERATIVAS : "") + SQL_FILAS)
-            .setParameter("desde", java.sql.Date.valueOf(periodo.atDay(1)))
-            .setParameter("hasta", java.sql.Date.valueOf(periodo.plusMonths(1).atDay(1)))
-            .setParameter("actor", acceso.longValue());
+                        + (operativa ? SQL_COLUMNAS_OPERATIVAS : "") + SQL_FILAS)
+                .setParameter("desde", java.sql.Date.valueOf(periodo.atDay(1)))
+                .setParameter("hasta", java.sql.Date.valueOf(periodo.plusMonths(1).atDay(1)))
+                .setParameter("actor", acceso.longValue());
         if (operativa) {
             consulta.setParameter("correoOperativo", actor.getName());
         }
@@ -178,7 +203,18 @@ public class BitacoraOperativaConsultaController {
                 && !entrega.isBlank() && entradaValida(hora)) {
             return r.conAccion("DEVOLUCION", entrega);
         }
-        return r;
+        String entregaCerrada = f[16] instanceof String nota && !nota.isBlank() ? nota : null;
+        String recepcion = f[17] instanceof String nota && !nota.isBlank() ? nota : null;
+
+        if (entregaCerrada == null && recepcion == null) {
+            return r;
+        }
+
+        return new Reserva(
+                r.id(), r.folio(), r.fecha(), r.inicio(), r.fin(),
+                r.espacio(), r.departamento(), r.evento(), r.recursosExternos(),
+                r.estadoBitacora(), r.entradaReal(), r.salidaReal(),
+                null, null, entregaCerrada, recepcion);
     }
 
     private static boolean entradaValida(String valor) {
@@ -191,5 +227,7 @@ public class BitacoraOperativaConsultaController {
         }
     }
 
-    private static String texto(Object valor) { return valor == null ? "" : valor.toString(); }
+    private static String texto(Object valor) {
+        return valor == null ? "" : valor.toString();
+    }
 }
